@@ -1,0 +1,330 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches Firebase Auth UID)
+    // Fields:
+    //   - id: string (required)
+    //   - email: string (required, email format)
+    //   - name: string (required)
+    //   - enrolledCourses: list (optional)
+    //   - currentMode: string (optional, enum: ['normal', 'focus', 'calm'])
+    //
+    // Collection: sessions
+    // Document ID: {sessionId}
+    // Fields:
+    //   - userId: string (required)
+    //   - moduleId: number (required)
+    //   - startTime: timestamp (required)
+    //   - duration: number (required)
+    //   - mouseClicks: number (optional)
+    //   - mouseMovements: number (optional)
+    //   - scrollEvents: number (optional)
+    //   - keyPresses: number (optional)
+    //   - idleDuration: number (optional)
+    //
+    // Collection: quiz_results
+    // Document ID: {resultId}
+    // Fields:
+    //   - userId: string (required)
+    //   - moduleId: number (required)
+    //   - score: number (required)
+    //   - total: number (required)
+    //   - responseTime: number (required)
+    //   - errorRate: number (required)
+    //   - focusScore: number (required)
+    //   - fatigueIndex: number (required)
+    //   - stressProbability: number (required)
+    //   - burnoutProbability: number (required)
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: skills
+    // Document ID: {skillId}
+    // Fields:
+    //   - userId: string (required)
+    //   - name: string (required)
+    //   - score: number (required)
+    //   - lastUpdated: timestamp (required)
+    //
+    // Collection: progress
+    // Document ID: {progressId}
+    // Fields:
+    //   - userId: string (required)
+    //   - moduleId: number (required)
+    //   - status: string (required)
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: certificates
+    // Document ID: {certId}
+    // Fields:
+    //   - userId: string (required)
+    //   - certificateId: string (required)
+    //   - role: string (required)
+    //   - issueDate: string (required)
+    //   - issuer: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && (
+        (resource != null && request.auth.uid == resource.data.userId) ||
+        (resource == null && request.auth.uid == request.resource.data.userId)
+      );
+    }
+
+    function isUserOwner(userId) {
+      return isOwner(userId);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp;
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "varshinimurugana@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['id', 'email', 'name', 'enrolledCourses', 'currentMode', 'role', 'createdAt']) &&
+             data.id == request.auth.uid &&
+             data.email is string && isValidEmail(data.email) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             (!('currentMode' in data) || data.currentMode in ['focus', 'calm', 'normal']) &&
+             (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidSession(data) {
+      return hasOnlyAllowedFields(['userId', 'moduleId', 'startTime', 'duration', 'mouseClicks', 'mouseMovements', 'scrollEvents', 'keyPresses', 'idleDuration']) &&
+             data.userId == request.auth.uid &&
+             data.moduleId is number &&
+             isValidTimestamp(data.startTime) &&
+             data.duration is number;
+    }
+
+    function isValidQuizResult(data) {
+      return hasOnlyAllowedFields(['userId', 'moduleId', 'score', 'total', 'responseTime', 'errorRate', 'focusScore', 'fatigueIndex', 'stressProbability', 'burnoutProbability', 'aiProbability', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.moduleId is number &&
+             data.score is number && data.total is number &&
+             data.responseTime is number &&
+             data.errorRate is number &&
+             data.focusScore is number &&
+             data.fatigueIndex is number &&
+             data.stressProbability is number &&
+             data.burnoutProbability is number &&
+             (!('aiProbability' in data) || data.aiProbability is number) &&
+             isValidTimestamp(data.timestamp);
+    }
+
+    function isValidSkill(data) {
+      return hasOnlyAllowedFields(['userId', 'name', 'score', 'lastUpdated']) &&
+             data.userId == request.auth.uid &&
+             data.name is string &&
+             data.score is number &&
+             isValidTimestamp(data.lastUpdated);
+    }
+
+    function isValidIntegrityAnalysis(data) {
+      return hasOnlyAllowedFields(['userId', 'quizId', 'questionId', 'answerText', 'typingSpeed', 'typingPauses', 'pasteDetected', 'suddenInsertion', 'responseTime', 'aiProbabilityScore', 'classification', 'analysisReason', 'conceptSummary', 'conceptTopic', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.quizId is string &&
+             data.questionId is string &&
+             data.answerText is string &&
+             data.typingSpeed is number &&
+             data.typingPauses is number &&
+             data.pasteDetected is bool &&
+             data.suddenInsertion is bool &&
+             data.responseTime is number &&
+             data.aiProbabilityScore is number &&
+             data.classification in ['Student Written', 'Possibly AI Assisted', 'Highly Likely AI Generated'] &&
+             data.analysisReason is string &&
+             (!('conceptSummary' in data) || data.conceptSummary is string) &&
+             (!('conceptTopic' in data) || data.conceptTopic is string) &&
+             isValidTimestamp(data.timestamp);
+    }
+
+    function isValidIntegrityReport(data) {
+      return hasOnlyAllowedFields(['userId', 'quizId', 'totalQuestions', 'studentWrittenCount', 'aiAssistedCount', 'highlyAiGeneratedCount', 'averageAiProbability', 'aiDependencyScore', 'dependencyLevel', 'weakConcepts', 'recommendations', 'flaggedQuestions', 'feedback', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.quizId is string &&
+             data.totalQuestions is number &&
+             data.studentWrittenCount is number &&
+             data.aiAssistedCount is number &&
+             data.highlyAiGeneratedCount is number &&
+             data.averageAiProbability is number &&
+             data.aiDependencyScore is number &&
+             data.dependencyLevel in ['Independent Learner', 'Moderate AI Use', 'High AI Dependency', 'Very High AI Reliance'] &&
+             data.weakConcepts is list &&
+             data.recommendations is list &&
+             data.flaggedQuestions is list &&
+             data.feedback is string &&
+             isValidTimestamp(data.timestamp);
+    }
+
+    function isValidTask(data) {
+      return hasOnlyAllowedFields(['userId', 'title', 'description', 'status', 'priority', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             (!('description' in data) || data.description is string) &&
+             data.status in ['todo', 'in-progress', 'done'] &&
+             data.priority in ['low', 'medium', 'high'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStudyPlan(data) {
+      return hasOnlyAllowedFields(['userId', 'subject', 'goal', 'days', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.subject is string && data.subject.size() > 0 &&
+             data.goal is string &&
+             data.days is list &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && 
+        (
+          !('role' in request.resource.data) || 
+          request.resource.data.role == 'student' || 
+          (request.auth.token.email == "varshinimurugana@gmail.com" && request.auth.token.email_verified == true)
+        );
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidSession(request.resource.data);
+      allow update: if false; // Sessions are immutable
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /quiz_results/{resultId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidQuizResult(request.resource.data);
+      allow update: if false; // Results are immutable
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /skills/{skillId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidSkill(request.resource.data);
+      allow update: if isDocOwner() && isValidSkill(request.resource.data);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /progress/{progressId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create, update: if (isDocOwner() || isAdmin()) && 
+        hasOnlyAllowedFields(['userId', 'moduleId', 'status', 'timestamp']) &&
+        request.resource.data.userId is string &&
+        request.resource.data.moduleId is number &&
+        request.resource.data.status is string &&
+        isValidTimestamp(request.resource.data.timestamp);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /certificates/{certId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAdmin(); // Only admins can issue certificates
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /integrity_analyses/{analysisId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidIntegrityAnalysis(request.resource.data);
+      allow update: if false;
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /integrity_reports/{reportId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidIntegrityReport(request.resource.data);
+      allow update: if false;
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidTask(request.resource.data);
+      allow update: if isDocOwner() && isValidTask(request.resource.data);
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /study_plans/{planId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidStudyPlan(request.resource.data);
+      allow update: if false;
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    // Collection: certificates
+    // Document ID: {certId}
+    // Fields:
+    //   - userId: string (required)
+    //   - certificateId: string (required)
+    //   - role: string (required)
+    //   - issueDate: string (required)
+    //   - issuer: string (required)
+    //
+    // Collection: tasks
+    // Document ID: {taskId}
+    // Fields:
+    //   - userId: string (required)
+    //   - title: string (required)
+    //   - description: string (optional)
+    //   - status: string (required, enum: ['todo', 'in-progress', 'done'])
+    //   - priority: string (required, enum: ['low', 'medium', 'high'])
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: study_plans
+    // Document ID: {planId}
+    // Fields:
+    //   - userId: string (required)
+    //   - subject: string (required)
+    //   - goal: string (required)
+    //   - days: list (required)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+    match /_connection_test_/{docId} {
+      allow read: if true;
+    }
+    
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

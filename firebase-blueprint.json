@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Student profile and progress",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["student", "admin"] },
+        "enrolledCourses": { "type": "array", "items": { "type": "string" } },
+        "currentMode": { "type": "string", "enum": ["normal", "focus", "calm"] }
+      },
+      "required": ["id", "email", "name"]
+    },
+    "LearningSession": {
+      "title": "Learning Session",
+      "description": "Tracks a single learning session's behavioral data",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "duration": { "type": "number" },
+        "mouseActivity": { "type": "object" },
+        "keyboardActivity": { "type": "object" }
+      }
+    },
+    "QuizResult": {
+      "title": "Quiz Result",
+      "description": "Detailed quiz performance and cognitive metrics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "moduleId": { "type": "string" },
+        "score": { "type": "number" },
+        "total": { "type": "number" },
+        "responseTime": { "type": "number" },
+        "errorRate": { "type": "number" },
+        "focusScore": { "type": "number" },
+        "fatigueIndex": { "type": "number" },
+        "stressProbability": { "type": "number" },
+        "burnoutProbability": { "type": "number" },
+        "aiProbability": { "type": "number" }
+      }
+    },
+    "Skill": {
+      "title": "Skill",
+      "description": "Student mastery level for a specific skill",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "score": { "type": "number" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Progress": {
+      "title": "Progress",
+      "description": "Tracks completed modules",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "moduleId": { "type": "number" },
+        "status": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Earned professional certificates",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "certificateId": { "type": "string" },
+        "role": { "type": "string" },
+        "issueDate": { "type": "string" },
+        "issuer": { "type": "string" }
+      }
+    },
+    "IntegrityAnalysis": {
+      "title": "Integrity Analysis",
+      "description": "Detailed analysis of a single answer for AI assistance",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "questionId": { "type": "string" },
+        "answerText": { "type": "string" },
+        "typingSpeed": { "type": "number" },
+        "typingPauses": { "type": "number" },
+        "pasteDetected": { "type": "boolean" },
+        "suddenInsertion": { "type": "boolean" },
+        "responseTime": { "type": "number" },
+        "aiProbabilityScore": { "type": "number" },
+        "classification": { "type": "string", "enum": ["Student Written", "Possibly AI Assisted", "Highly Likely AI Generated"] },
+        "analysisReason": { "type": "string" },
+        "conceptSummary": { "type": "string" },
+        "conceptTopic": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "IntegrityReport": {
+      "title": "Integrity Report",
+      "description": "Summary report of quiz integrity",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "totalQuestions": { "type": "number" },
+        "studentWrittenCount": { "type": "number" },
+        "aiAssistedCount": { "type": "number" },
+        "highlyAiGeneratedCount": { "type": "number" },
+        "averageAiProbability": { "type": "number" },
+        "aiDependencyScore": { "type": "number" },
+        "dependencyLevel": { "type": "string", "enum": ["Independent Learner", "Moderate AI Use", "High AI Dependency", "Very High AI Reliance"] },
+        "weakConcepts": { "type": "array", "items": { "type": "string" } },
+        "recommendations": { "type": "array", "items": { "type": "string" } },
+        "flaggedQuestions": { "type": "array", "items": { "type": "object" } },
+        "feedback": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Study task for the Kanban board",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["todo", "in-progress", "done"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "status"]
+    },
+    "StudyPlan": {
+      "title": "Study Plan",
+      "description": "AI-generated study schedule",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "goal": { "type": "string" },
+        "days": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "days"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/sessions/{sessionId}": {
+      "schema": "LearningSession",
+      "description": "Behavioral tracking sessions"
+    },
+    "/quiz_results/{resultId}": {
+      "schema": "QuizResult",
+      "description": "Quiz performance history"
+    },
+    "/skills/{skillId}": {
+      "schema": "Skill",
+      "description": "Skill mastery tracking"
+    },
+    "/progress/{progressId}": {
+      "schema": "Progress",
+      "description": "Module completion progress"
+    },
+    "/certificates/{certId}": {
+      "schema": "Certificate",
+      "description": "Earned certificates"
+    },
+    "/integrity_analyses/{analysisId}": {
+      "schema": "IntegrityAnalysis",
+      "description": "Individual answer integrity analyses"
+    },
+    "/integrity_reports/{reportId}": {
+      "schema": "IntegrityReport",
+      "description": "Quiz integrity summary reports"
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Study tasks"
+    },
+    "/study_plans/{planId}": {
+      "schema": "StudyPlan",
+      "description": "AI study plans"
+    }
+  }
+}

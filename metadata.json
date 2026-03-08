@@ -1,0 +1,9 @@
+{
+  "name": "SkillSense AI - Mentor Intelligence",
+  "description": "Cognitive-Aware Adaptive Learning & Career Intelligence System with real-time burnout prediction and skill mapping. Features a comprehensive Mentor Dashboard for monitoring and content management.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}
